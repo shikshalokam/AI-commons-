@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { LoadRunBadge, Tag } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { HealthAssessment } from '@/components/loadtest/HealthAssessment'
+import { UpgradeRecommendation } from '@/components/loadtest/UpgradeRecommendation'
 import { LiveRun } from '@/components/loadtest/LoadTestWorkspace'
 import { InfraActivity, RunCharts, RunKpis } from '@/components/loadtest/RunCharts'
 import { componentDetail } from '@/components/deploy/ServiceComponents'
@@ -53,6 +54,7 @@ export default function LoadTestReport() {
   const projects = useAppStore((s) => s.projects)
   const providers = useAppStore((s) => s.infraProviders)
   const actor = useAppStore((s) => s.users.find((u) => u.id === run?.actorId))
+  const upgradeRequest = useAppStore((s) => s.requests.find((r) => r.id === run?.upgradeRequestId))
   const canSee = useCanSeeLoadRun(run)
   const phases = useMemo(
     () =>
@@ -95,7 +97,7 @@ export default function LoadTestReport() {
             <Button variant="secondary" onClick={() => downloadRunCsv(run)} disabled={!run.points.length}>
               <Download /> Download CSV
             </Button>
-            <Button variant="secondary" onClick={() => downloadRunReport(run, env, project, providers)}>
+            <Button variant="secondary" onClick={() => downloadRunReport(run, env, project, providers, upgradeRequest)}>
               <FileText /> Download report
             </Button>
             {env && user.role !== 'super_admin' && env.status === 'active' && (
@@ -121,7 +123,10 @@ export default function LoadTestReport() {
       ) : (
         <div className="flex flex-col gap-6">
           {run.assessment ? (
-            <HealthAssessment run={run} env={env} primary showReportLink={false} />
+            <>
+              <HealthAssessment run={run} showReportLink={false} />
+              <UpgradeRecommendation run={run} env={env} primary />
+            </>
           ) : (
             <p className="card p-5 text-sm text-text-secondary">This test stopped before enough of it ran to assess the infrastructure.</p>
           )}

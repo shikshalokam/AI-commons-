@@ -1,5 +1,6 @@
-import type { Environment, InfraProvider, LoadTestRun, Project } from '@/data/types'
+import type { Environment, EnvRequest, InfraProvider, LoadTestRun, Project } from '@/data/types'
 import { formatDateTime, formatInt } from '@/lib/format'
+import { STATUS_LABELS } from '@/lib/labels'
 import { HEALTH_LABELS, infraLabel, PHASE_LABELS, runTitle, simulatedLength, totalSec } from '@/lib/loadtest'
 import { platformLabel } from '@/lib/cloud'
 import { downloadText } from '@/lib/metrics'
@@ -12,7 +13,7 @@ export function downloadRunCsv(run: LoadTestRun) {
 }
 
 /** A plain-text report a team can attach or forward. */
-export function downloadRunReport(run: LoadTestRun, env: Environment | undefined, project: Project | undefined, providers: InfraProvider[]) {
+export function downloadRunReport(run: LoadTestRun, env: Environment | undefined, project: Project | undefined, providers: InfraProvider[], request?: EnvRequest) {
   const c = run.config
   const s = run.summary
   const a = run.assessment
@@ -55,7 +56,21 @@ export function downloadRunReport(run: LoadTestRun, env: Environment | undefined
   if (run.events.length) lines.push('', 'Autoscaling and health', ...run.events.map((e) => `  ${Math.round(e.t)} s: ${e.text}`))
   if (a) {
     lines.push('', `Health assessment: ${HEALTH_LABELS[a.health]}`, `  ${a.headline}`, ...a.bottlenecks.map((b) => `  - ${b.text}`))
-    if (a.recommendations.length) lines.push('', 'Recommended upgrades', ...a.recommendations.map((r) => `  - ${r.title}: ${r.detail} Expected p95 about ${r.expectedP95Ms} ms; ${r.extraMonthlyCost >= 0 ? '+' : '−'}₹${formatInt(Math.abs(r.extraMonthlyCost))} a month.`))
+    if (a.health !== 'healthy' && s) {
+      lines.push(
+        '',
+        'Infrastructure upgrade recommendation',
+        `  p95: ${formatInt(s.peakP95)} ms against a target under ${formatInt(c.targetP95Ms)} ms`,
+        `  Errors: ${s.errorPct.toFixed(1)}% against a limit of ${c.maxErrorPct}%`,
+        ...(c.targetRps ? [`  Throughput: ${formatInt(s.peakRps)} requests/s against a target of ${formatInt(c.targetRps)}`] : []),
+        `  Users within target: ${formatInt(s.maxUsersWithinTarget)} of ${formatInt(s.peakUsers)}`,
+      )
+      if (a.recommendations.length)
+        lines.push('  Options:', ...a.recommendations.map((r, i) => `  ${i + 1}. ${r.title}${i === 0 ? ' (recommended)' : ''}: ${r.detail} Expected p95 about ${r.expectedP95Ms} ms; ${r.extraMonthlyCost >= 0 ? '+' : '−'}₹${formatInt(Math.abs(r.extraMonthlyCost))} a month.`))
+      else lines.push('  No change to instance size, count or scaling fixes this on its own.')
+      if (request) lines.push(`  Upgrade requested: ${request.evidence?.recommendation ?? 'infrastructure change'} (${STATUS_LABELS[request.status]})`)
+      if (run.appliedChange) lines.push(`  Applied: ${run.appliedChange}`)
+    }
   }
   lines.push('', 'Prototype — all data is simulated.')
   downloadText(`load-test-report-${run.id}.txt`, lines.join('\n'), 'text/plain')

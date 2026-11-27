@@ -60,7 +60,7 @@ export function DeploymentSheet({ depId, env, onOpenChange, initialTab }: { depI
   const dep = useAppStore((s) => s.deployments.find((d) => d.id === depId))
   return (
     <Sheet open={!!depId && !!dep} onOpenChange={onOpenChange}>
-      <SheetContent className="sm:w-[min(860px,100vw)]">{dep && <SheetBody key={`${dep.id}-${initialTab ?? ''}`} dep={dep} env={env} initialTab={initialTab} />}</SheetContent>
+      <SheetContent className="sm:w-[min(1120px,100vw)]">{dep && <SheetBody key={`${dep.id}-${initialTab ?? ''}`} dep={dep} env={env} initialTab={initialTab} />}</SheetContent>
     </Sheet>
   )
 }

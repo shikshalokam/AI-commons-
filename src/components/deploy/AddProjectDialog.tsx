@@ -143,7 +143,7 @@ export function AddProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={reset}>
-      <DialogContent size="lg">
+      <DialogContent size="xl">
         <DialogHeader title="Add a project to this environment" description="Each project gets its own service, port and route. Set how much CPU and RAM it may use; the total must fit the environment." />
         <DialogBody className="flex flex-col gap-5">
           {canCreate && (

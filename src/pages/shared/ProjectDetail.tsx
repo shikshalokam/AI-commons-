@@ -576,7 +576,7 @@ function DeployToEnvironmentDialog({ project, onOpenChange, onAdded }: { project
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent size="md">
+      <DialogContent size="xl">
         <DialogHeader title={`Deploy ${project.name}`} description="Choose an Active environment you can use. Nothing is deployed yet: you’ll review the checklist and every step first." />
         <DialogBody className="flex flex-col gap-4">
           {candidates.length === 0 ? (

@@ -800,7 +800,8 @@ export const useAppStore = create<AppState>()(
         }))
         audit('loadtest.completed', 'test', id, `${title} on “${env?.spec.name ?? run.envId}”: ${HEALTH_LABELS[health]}, p95 ${formatInt(s.peakP95)} ms, ${s.errorPct}% errors`, run.tenantId, undefined, true)
         const people = health === 'healthy' ? [run.actorId] : [run.actorId, ...(env ? [env.ownerId] : []), ...tenantAdmins(run.tenantId)]
-        notify(people, `${title} on “${env?.spec.name ?? ''}” finished: ${HEALTH_LABELS[health]}.`, (role) => loadTestPath(role, id))
+        const upgrade = health !== 'healthy' && result.assessment!.recommendations.length > 0 ? ' An infrastructure upgrade is recommended.' : ''
+        notify(people, `${title} on “${env?.spec.name ?? ''}” finished: ${HEALTH_LABELS[health]}.${upgrade}`, (role) => loadTestPath(role, id))
         if (env && env.spec.loadTest?.afterTesting === 'deprovision' && env.status === 'active') {
           const at = new Date(Date.now() + env.spec.loadTest.deprovisionAfterHours * 3_600_000).toISOString()
           patchEnv(env.id, { deprovisionAt: at })
@@ -2463,18 +2464,27 @@ export const useAppStore = create<AppState>()(
           const run = get().loadTestRuns.find((r) => r.id === runId)
           const env = run && get().environments.find((e) => e.id === run.envId)
           if (!user || !run || !env) return { mode: 'error', error: 'Load test not found.' }
-          if (user.role === 'super_admin') return { mode: 'error', error: 'The Super Admin approves upgrades; the environment’s team raises them.' }
           const access = loadTestAccess(user, env, get().projects, hostedIds(env.id))
           if (!access.view) return { mode: 'error', error: 'You can’t change this environment.' }
           const rec = run.assessment?.recommendations[index]
           if (!rec || !run.summary) return { mode: 'error', error: 'That recommendation isn’t available.' }
-          if (justification.trim().length < 10) return { mode: 'error', error: 'Tell your reviewers in a sentence or two why you need this.' }
+          if (justification.trim().length < 10)
+            return { mode: 'error', error: user.role === 'super_admin' ? 'Add a sentence or two for the organisation about why you’re applying this.' : 'Tell your reviewers in a sentence or two why you need this.' }
           if (!['active', 'stopped'].includes(env.status)) return { mode: 'error', error: 'Only active or stopped environments can be changed.' }
           if (get().requests.some((r) => r.envId === env.id && r.kind === 'change' && !['approved', 'rejected', 'cancelled', 'draft'].includes(r.status)))
             return { mode: 'error', error: 'A change to this environment is already waiting for review.' }
           const spec = { ...rec.spec, name: env.spec.name, justification: justification.trim() }
           const placement = placementProblem(spec, env.tenantId)
           if (placement) return { mode: 'error', error: placement }
+          if (user.role === 'super_admin') {
+            // The Super Admin gives final approval for new infrastructure, so their change applies straight away.
+            patchEnv(env.id, { spec })
+            patchRun(runId, { appliedChange: rec.title })
+            audit('environment.config_updated', 'environment', env.id, `${user.name} applied “${rec.title}” to “${env.spec.name}” after load test “${runTitle(run)}”`, env.tenantId, justification.trim())
+            const people = [...new Set([env.ownerId, run.actorId, ...tenantAdmins(env.tenantId)])]
+            notify(people, `The Super Admin applied “${rec.title}” to “${env.spec.name}” after a load test. Run the test again to check the difference.`, (role) => loadTestPath(role, run.id))
+            return { mode: 'applied', id: env.id }
+          }
           const runsOwnEnv = user.role === 'tenant_admin' || env.ownerId === user.id || !!env.accessUserIds?.includes(user.id)
           if (!addsInfrastructure(env.spec, spec) && runsOwnEnv) {
             patchEnv(env.id, { spec })

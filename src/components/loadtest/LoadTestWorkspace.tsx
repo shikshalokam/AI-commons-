@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { K8sMonitoring, useK8sTopology } from '@/components/k8s/K8sMonitoring'
 import { HealthAssessment } from './HealthAssessment'
+import { UpgradeRecommendation } from './UpgradeRecommendation'
 import { InfraDetailsCard } from './InfraDetailsCard'
 import { downloadRunReport } from './report'
 import { InfraActivity, PhaseStrip, progressOf, RunCharts, RunKpis, clockLabel } from './RunCharts'
@@ -232,7 +233,8 @@ export function LoadTestWorkspace({ env, initialConfig }: { env: Environment; in
             <h3 className="font-heading text-h3 text-text-primary">Latest result · {runTitle(latest)}</h3>
             <span className="text-caption text-text-secondary">{relativeTime(latest.finishedAt ?? latest.startedAt)}</span>
           </div>
-          <HealthAssessment run={latest} env={env} onDownload={() => downloadRunReport(latest, env, projects.find((p) => p.id === latest.projectId), providers)} />
+          <HealthAssessment run={latest} onDownload={() => downloadRunReport(latest, env, projects.find((p) => p.id === latest.projectId), providers)} />
+          <UpgradeRecommendation run={latest} env={env} />
           <RunKpis run={latest} />
         </section>
       ) : (
